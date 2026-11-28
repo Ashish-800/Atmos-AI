@@ -28,7 +28,6 @@ function WeatherMap({ lat, lon, mapboxToken }) {
         style: MAPBOX_STYLE,
         center: [lon, lat],
         zoom: 7,
-        attributionControl: false,
         pitchWithRotate: false,
       });
 
@@ -38,7 +37,7 @@ function WeatherMap({ lat, lon, mapboxToken }) {
         if (cancelled) return;
         setMapLoaded(true);
 
-        // Add precipitation radar layer (OpenWeatherMap tile layer)
+        // Add OpenWeather precipitation tiles.
         map.addSource('owm-precipitation', {
           type: 'raster',
           attribution: '<a href="https://openweathermap.org/" target="_blank">© OpenWeather</a>',
@@ -151,7 +150,7 @@ function WeatherMap({ lat, lon, mapboxToken }) {
           <ToggleButton
             active={radarVisible}
             onClick={() => setRadarVisible((v) => !v)}
-            label="Radar"
+            label="Precipitation"
           />
           <ToggleButton
             active={windVisible}

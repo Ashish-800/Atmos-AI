@@ -10,8 +10,10 @@ async function getWeather(lat, lon) {
 }
 
 async function getOverview(lat, lon) {
-  const weather = await getWeather(lat, lon);
-  const airQuality = await getAirQuality(lat, lon).catch(() => null);
+  const [weather, airQuality] = await Promise.all([
+    getWeather(lat, lon),
+    getAirQuality(lat, lon).catch(() => null),
+  ]);
   const intelligence = buildIntelligence(weather, airQuality);
   return { weather, airQuality, intelligence, metadata: weather.metadata, capabilities: { ...weather.capabilities, airQuality: { available: Boolean(airQuality) } } };
 }
