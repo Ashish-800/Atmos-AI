@@ -13,13 +13,13 @@ function WeatherAlerts({ alerts }) {
           <div className="flex items-start gap-3">
             <span className="text-xl flex-shrink-0">⚠️</span>
             <div className="flex-1">
-              <h4 className="font-semibold text-red-300 text-sm">{alert.event}</h4>
+              <h4 className="font-semibold text-red-300 text-sm">{alert.title}</h4>
               <p className="text-white/60 text-xs mt-1 line-clamp-3">
                 {alert.description?.slice(0, 200)}
                 {alert.description?.length > 200 ? '...' : ''}
               </p>
-              {alert.sender_name && (
-                <p className="text-white/30 text-[10px] mt-2">Source: {alert.sender_name}</p>
+              {alert.source && (
+                <p className="text-white/30 text-[10px] mt-2">Source: {alert.source}</p>
               )}
             </div>
           </div>

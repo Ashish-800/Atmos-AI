@@ -1,40 +1,41 @@
-import { useState, useCallback, useRef } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { geocodeCity } from '../utils/api';
+import { suggestedCities } from '../utils/previewWeather';
 
 export function useSearch() {
-  const [query, setQuery] = useState('');
+  const [query, search] = useState('');
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
-  const debounceRef = useRef(null);
-
-  const search = useCallback((q) => {
-    setQuery(q);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-
-    if (q.trim().length < 2) {
-      setResults([]);
-      setSearching(false);
-      return;
-    }
-
-    setSearching(true);
-    debounceRef.current = setTimeout(async () => {
-      try {
-        const data = await geocodeCity(q.trim());
-        setResults(data);
-      } catch {
-        setResults([]);
-      } finally {
-        setSearching(false);
-      }
-    }, 350);
-  }, []);
-
-  const clearSearch = useCallback(() => {
-    setQuery('');
+  const [unavailable, setUnavailable] = useState(false);
+  useEffect(() => {
+    const term = query.trim();
+    let active = true;
     setResults([]);
-    setSearching(false);
-  }, []);
-
-  return { query, results, searching, search, clearSearch };
+    setUnavailable(false);
+    setSearching(term.length >= 2);
+    if (term.length < 2) return;
+    const timer = setTimeout(async () => {
+      try {
+        const cities = await geocodeCity(term);
+        if (active) setResults(cities);
+      } catch {
+        if (active) {
+          setUnavailable(true);
+          setResults(
+            suggestedCities.filter((city) =>
+              city.name.toLowerCase().includes(term.toLowerCase()),
+            ),
+          );
+        }
+      } finally {
+        if (active) setSearching(false);
+      }
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [query]);
+  const clearSearch = useCallback(() => search(''), []);
+  return { query, results, searching, search, clearSearch, unavailable };
 }

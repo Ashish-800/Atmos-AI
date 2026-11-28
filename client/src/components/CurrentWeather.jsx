@@ -1,110 +1,202 @@
-import { memo } from 'react';
-import { formatTemp, formatWind, formatTime, getWeatherIconUrl, getSunProgress } from '../utils/weather';
+import { useState } from 'react';
+import {
+  Bookmark,
+  Box,
+  Droplets,
+  Eye,
+  MapPin,
+  Pause,
+  Play,
+  Wind,
+  ArrowUp,
+  ArrowDown,
+} from 'lucide-react';
+import {
+  formatTemperature,
+  formatVisibility,
+  formatWind,
+  getWindDirection,
+} from '../utils/weather';
+import AtmosScene from './AtmosScene';
+import WeatherSymbol from './WeatherSymbol';
+import Dialog from './Dialog';
 
-function CurrentWeather({ weather, location }) {
-  if (!weather?.current) return null;
+export function countryName(code) {
+  if (!code) return '';
+  if (code.length !== 2) return code;
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'region' }).of(code);
+  } catch {
+    return code;
+  }
+}
 
+export default function CurrentWeather({
+  weather,
+  location,
+  unit,
+  source,
+  paused,
+  onPause,
+  saved,
+  onSave,
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [windField, setWindField] = useState(false);
   const { current } = weather;
-  const tz = weather.timezone_offset || 0;
-  const icon = current.weather?.[0]?.icon || '01d';
-  const desc = current.weather?.[0]?.description || 'Clear';
-  const sunProgress = getSunProgress(current.dt, current.sunrise, current.sunset);
-
+  const today = weather.daily.items[0];
+  const temperature = (value) => formatTemperature(value, unit, false);
+  const storm = (current.conditionCode >= 200 && current.conditionCode < 700)
+    || /rain|drizzle|snow|storm|sleet/i.test(current.condition);
+  const sceneProps = {
+    paused,
+    code: current.conditionCode,
+    night: current.icon?.endsWith('n') || current.icon?.includes('/night/'),
+    artwork: storm ? '/scene/alpine-storm.jpg' : '/scene/alpine-twilight.jpg',
+  };
+  const stats = [
+    { Icon: Wind, label: 'Wind', value: formatWind(current.wind?.speed, unit) },
+    {
+      Icon: Droplets,
+      label: 'Humidity',
+      value: current.humidity == null ? '—' : current.humidity + '%',
+    },
+    {
+      Icon: Eye,
+      label: 'Visibility',
+      value: formatVisibility(current.visibility, unit),
+    },
+  ];
+  const sourceLabel = {
+    live: 'Live conditions',
+    sample: 'Sample forecast',
+    saved: 'Saved forecast',
+  }[source];
   return (
-    <div className="glass-card p-6 md:p-8 animate-slide-up">
-      {/* Location name */}
-      <div className="flex items-center gap-2 mb-1">
-        <span className="text-white/60 text-sm">📍</span>
-        <h2 className="text-white/80 text-sm font-medium tracking-wide uppercase">
-          {location?.name || 'Loading...'}
-          {location?.country ? `, ${location.country}` : ''}
-        </h2>
-      </div>
-
-      {/* Main temperature row */}
-      <div className="flex items-center justify-between mt-4">
-        <div className="flex items-start gap-4">
-          <img
-            src={getWeatherIconUrl(icon, 4)}
-            alt={desc}
-            className="w-24 h-24 drop-shadow-lg animate-float"
-            loading="lazy"
-          />
-          <div>
-            <div className="text-7xl font-display font-bold tracking-tight gradient-text">
-              {formatTemp(current.temp)}
+    <>
+      <section className="hero" aria-label="Current weather">
+        <AtmosScene {...sceneProps} paused={paused || expanded} />
+        <div className="hero-shade" />
+        <div className="hero-content">
+          <div className="hero-kicker">
+            <span className={'status-light ' + source} />
+            {sourceLabel}
+          </div>
+          <div className="hero-place">
+            <MapPin size={19} />
+            <h2>
+              {location.name}
+              {location.country && <>, {countryName(location.country)}</>}
+            </h2>
+            <button
+              className="save-place"
+              aria-label={saved ? 'Remove saved location' : 'Save location'}
+              aria-pressed={saved}
+              onClick={onSave}
+            >
+              <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
+            </button>
+          </div>
+          <div className="hero-temperature">
+            {temperature(current.temperature)}
+            <span>°</span>
+            <small>{unit === 'metric' ? 'C' : 'F'}</small>
+          </div>
+          <div className="condition-line">
+            <WeatherSymbol icon={current.icon} size={32} />
+            <strong>{current.condition}</strong>
+          </div>
+          <div className="feels-line">
+            <span>Feels like {temperature(current.feelsLike)}°</span>
+            {today && (
+              <>
+                <i />
+                <span>
+                  <ArrowUp size={13} /> {temperature(today.maxTemperature)}°
+                </span>
+                <span>
+                  <ArrowDown size={13} /> {temperature(today.minTemperature)}°
+                </span>
+              </>
+            )}
+          </div>
+          <div className="hero-metrics">
+            {stats.map(({ Icon, label, value }) => (
+              <div key={label}>
+                <Icon size={17} />
+                <span>
+                  {label}
+                  <b>{value}</b>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="scene-controls">
+          <button onClick={() => setExpanded(true)}>
+            <Box size={14} />
+            Explore scene
+          </button>
+          <button
+            onClick={onPause}
+            aria-label={
+              paused ? 'Play scene animation' : 'Pause scene animation'
+            }
+          >
+            {paused ? <Play size={14} /> : <Pause size={14} />}
+          </button>
+        </div>
+      </section>
+      {expanded && (
+        <Dialog
+          title="Atmospheric scene"
+          className="scene-dialog"
+          onClose={() => setExpanded(false)}
+        >
+          <div className="scene-stage">
+            <AtmosScene
+              {...sceneProps}
+              wide
+              windField={windField}
+              wind={current.wind}
+            />
+            <div className="scene-caption">
+              <span>{storm ? 'Alpine storm' : 'Alpine twilight'}</span>
+              <button
+                className="icon-button"
+                onClick={onPause}
+                aria-label={paused ? 'Play animation' : 'Pause animation'}
+              >
+                {paused ? <Play size={17} /> : <Pause size={17} />}
+              </button>
             </div>
-            <div className="text-white/70 capitalize text-lg mt-1">{desc}</div>
           </div>
-        </div>
-
-        {/* Sunrise/Sunset progress ring */}
-        <div className="hidden md:flex flex-col items-center gap-2">
-          <SunProgressRing progress={sunProgress} />
-          <div className="flex gap-4 text-xs text-white/50">
-            <span>🌅 {formatTime(current.sunrise, tz)}</span>
-            <span>🌇 {formatTime(current.sunset, tz)}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Detail grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
-        <DetailItem label="Feels Like" value={formatTemp(current.feels_like)} />
-        <DetailItem label="Humidity" value={`${current.humidity}%`} />
-        <DetailItem label="Wind" value={formatWind(current.wind_speed)} />
-        <DetailItem label="Visibility" value={`${(current.visibility / 1000).toFixed(1)} km`} />
-      </div>
-    </div>
+          {current.wind?.direction != null && current.wind?.speed != null && (
+            <div className="wind-control">
+              <button
+                disabled={paused}
+                className="wind-toggle"
+                aria-pressed={windField && !paused}
+                onClick={() => setWindField(!windField)}
+              >
+                <Wind size={15} />
+                Wind field
+              </button>
+              <span>
+                {paused
+                  ? 'Animation paused'
+                  : formatWind(current.wind.speed, unit) +
+                    ' from ' +
+                    getWindDirection(current.wind.direction)}
+              </span>
+            </div>
+          )}
+          <p className="dialog-note">
+            An alpine landscape interpreted through the current conditions. Move
+            your pointer to explore its depth.
+          </p>
+        </Dialog>
+      )}
+    </>
   );
 }
-
-function DetailItem({ label, value }) {
-  return (
-    <div className="glass-card p-3 text-center">
-      <div className="text-xs text-white/50 mb-1">{label}</div>
-      <div className="text-lg font-semibold text-white">{value}</div>
-    </div>
-  );
-}
-
-function SunProgressRing({ progress }) {
-  const radius = 36;
-  const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference * (1 - Math.max(0, Math.min(1, progress)));
-
-  return (
-    <div className="relative w-20 h-20">
-      <svg viewBox="0 0 80 80" className="progress-ring w-full h-full">
-        {/* Track */}
-        <circle
-          cx="40" cy="40" r={radius}
-          fill="none"
-          stroke="rgba(255,255,255,0.1)"
-          strokeWidth="3"
-        />
-        {/* Progress */}
-        <circle
-          cx="40" cy="40" r={radius}
-          fill="none"
-          stroke="url(#sunGradient)"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={dashOffset}
-        />
-        <defs>
-          <linearGradient id="sunGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#f97316" />
-            <stop offset="100%" stopColor="#eab308" />
-          </linearGradient>
-        </defs>
-      </svg>
-      <div className="absolute inset-0 flex items-center justify-center text-xl">
-        {progress < 1 ? '☀️' : '🌙'}
-      </div>
-    </div>
-  );
-}
-
-export default memo(CurrentWeather);

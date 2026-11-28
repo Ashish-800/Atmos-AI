@@ -1,6 +1,6 @@
 # Atmos AI — The Cinematic Weather Intelligence System
 
-> A futuristic, immersive, hackathon-winning weather platform with cinematic animated skies, real-time forecasting, interactive radar maps, and AI-powered outfit recommendations.
+> An interactive weather dashboard with an alpine scene, local forecasts, and a weather briefing.
 
 ![Atmos AI](https://img.shields.io/badge/Atmos-AI-3391ff?style=for-the-badge)
 
@@ -8,16 +8,16 @@
 
 ## Features
 
-- **Cinematic Animated Sky** — Dynamic Three.js background that changes based on weather conditions and time of day (rain, snow, thunderstorm, clear, fog, etc.)
+- **Cinematic Animated Sky** — A Three.js alpine panorama with pointer parallax, weather-driven precipitation, day/night lighting, and an optional wind field
 - **Current Weather** — Temperature, feels-like, humidity, wind, visibility, sunrise/sunset progress ring
-- **Hourly Forecast** — 24-hour scrollable timeline + Chart.js temperature and precipitation graphs
+- **Hourly Forecast** — Explore up to 24 hours of temperature and rain probability with selectable readings and a trend chart
 - **7-Day Forecast** — Expandable daily cards with UV, humidity, wind, rain probability
 - **Interactive Map** — Mapbox GL JS with dark theme, radar overlay toggle, wind layer toggle
 - **Air Quality** — AQI index with pollutant breakdown (PM2.5, PM10, O₃, NO₂, CO, SO₂)
 - **AI Smart Insights** — Outfit recommendations, umbrella alerts, UV warnings, cold/heat advisories
 - **Favorites** — Save multiple cities, quick-switch between them
 - **Settings** — Metric/Imperial units, reduced effects mode, smart reminders
-- **Glassmorphism UI** — Optimized lightweight glass effects with noise texture overlays
+- **Glassmorphism UI** — The official React Bits SpotlightCard and StarBorder components bring pointer lighting and animated outlines to the dashboard
 - **Responsive** — PC-first with tablet and mobile fallback
 - **Performance** — Lazy loading, code splitting, Redis caching, skeleton loaders
 
@@ -32,10 +32,10 @@
 | 3D Background | Three.js (optimized shaders) |
 | Charts | Chart.js + react-chartjs-2 |
 | Maps | Mapbox GL JS |
-| Animations | Lottie React |
+| Interactive UI | React Bits SpotlightCard and StarBorder, installed via shadcn |
 | Backend | Node.js + Express |
 | Caching | Redis (with in-memory fallback) |
-| APIs | OpenWeatherMap, WeatherAPI, Mapbox |
+| APIs | Open-Meteo, OpenWeatherMap, WeatherAPI, Mapbox |
 
 ---
 
@@ -55,19 +55,18 @@ npm run install:all
 cp .env.example .env
 ```
 
-Edit `.env` and add your API keys:
+The app requests live weather on startup. If the service is offline, it displays the last saved forecast or a labelled Interlaken sample. The following keys enable additional providers:
 
 | Variable | Where to get it |
 |----------|----------------|
-| `WEATHER_API_KEY` | [OpenWeatherMap](https://openweathermap.org/api) |
-| `MAPBOX_TOKEN` | [Mapbox](https://www.mapbox.com/) |
+| `OPENWEATHER_API_KEY` | [OpenWeatherMap](https://openweathermap.org/api) |
 | `WEATHERAPI_KEY` | [WeatherAPI](https://www.weatherapi.com/) (optional) |
 | `REDIS_URL` | Any Redis provider or local (optional) |
 
 For the Mapbox map to work on the frontend, also create `client/.env`:
 
 ```
-VITE_MAPBOX_TOKEN=your_mapbox_token_here
+VITE_MAPBOX_TOKEN=your_public_mapbox_token_here
 ```
 
 ### 3. Run Development
@@ -87,6 +86,7 @@ This starts both:
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/weather?lat=&lon=` | Full weather data (current + hourly + daily) |
+| GET | `/api/weather/overview?lat=&lon=` | Canonical dashboard response: weather, AQI, intelligence, and capabilities |
 | GET | `/api/airquality?lat=&lon=` | Air quality index + pollutants |
 | GET | `/api/geocode?q=cityname` | Geocode city to lat/lon |
 | GET | `/api/geocode/reverse?lat=&lon=` | Reverse geocode to city name |
@@ -96,27 +96,9 @@ This starts both:
 
 ## Deployment
 
-### Frontend → Vercel
+Import the repository into Vercel with its root directory set to the repository root. The root configuration builds the Vite client and routes /api requests to the Express Vercel Function. Open-Meteo supplies forecasts and city search by default.
 
-```bash
-cd client
-vercel --prod
-```
-
-Set environment variable: `VITE_MAPBOX_TOKEN`
-
-### Backend → Render / Railway
-
-Set environment variables:
-- `WEATHER_API_KEY`
-- `WEATHERAPI_KEY`
-- `MAPBOX_TOKEN`
-- `REDIS_URL` (optional)
-- `CLIENT_URL` (your Vercel frontend URL)
-
-Start command: `node index.js`
-
-Update `client/vercel.json` rewrite destination to your deployed backend URL.
+Set optional weather provider credentials in the Vercel project environment. The weather map uses OpenStreetMap by default. Mapbox and OpenWeather credentials enable the map overlays.
 
 ---
 

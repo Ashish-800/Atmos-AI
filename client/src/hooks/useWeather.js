@@ -1,56 +1,70 @@
-import { useState, useEffect, useCallback } from 'react';
-import { fetchWeather, fetchAirQuality, reverseGeocode } from '../utils/api';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { fetchWeatherOverview, reverseGeocode } from '../utils/api';
+import { defaultCity, preview } from '../utils/previewWeather';
+
+const cacheKey = 'atmos-last-overview-v2';
+function initialOverview() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(cacheKey));
+    if (saved?.weather?.current && saved?.weather?.timezone && saved.location)
+      return { ...saved, source: 'saved' };
+  } catch {
+    /* Storage can be disabled. */
+  }
+  return { ...preview, source: 'sample' };
+}
 
 export function useWeather() {
-  const [weather, setWeather] = useState(null);
-  const [airQuality, setAirQuality] = useState(null);
-  const [location, setLocation] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [overview, setOverview] = useState(initialOverview);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const request = useRef(0);
+  const firstCity = useRef(overview.location || defaultCity);
 
-  const loadWeather = useCallback(async (lat, lon, cityName) => {
+  const loadWeather = useCallback(async (city) => {
+    const id = ++request.current;
     setLoading(true);
-    setError(null);
+    setError('');
     try {
-      const [weatherData, aqData] = await Promise.all([
-        fetchWeather(lat, lon),
-        fetchAirQuality(lat, lon).catch(() => null),
-      ]);
-      setWeather(weatherData);
-      setAirQuality(aqData);
-
-      if (cityName) {
-        setLocation({ name: cityName, lat, lon });
-      } else {
-        try {
-          const geo = await reverseGeocode(lat, lon);
-          setLocation({ ...geo, lat, lon });
-        } catch {
-          setLocation({ name: 'Current Location', lat, lon });
-        }
+      const data = await fetchWeatherOverview(city.lat, city.lon);
+      if (!data?.weather?.current)
+        throw new Error('Missing current conditions');
+      let location = city;
+      if (!city.name) {
+        const geo = await reverseGeocode(city.lat, city.lon).catch(() => ({}));
+        location = { ...city, ...geo, name: geo.name || 'Current location' };
       }
-    } catch (err) {
-      setError(err.message || 'Failed to load weather data');
+      if (id !== request.current) return;
+      const result = { ...data, location };
+      setOverview({
+        ...result,
+        source: data.weather.metadata?.stale ? 'saved' : 'live',
+      });
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify(result));
+      } catch {
+        /* Optional cache. */
+      }
+    } catch {
+      if (id === request.current) {
+        setOverview((previous) =>
+          previous.source === 'live'
+            ? { ...previous, source: 'saved' }
+            : previous,
+        );
+        setError(
+          `Live weather is unavailable for ${city.name || 'this location'}.`,
+        );
+      }
     } finally {
-      setLoading(false);
+      if (id === request.current) setLoading(false);
     }
   }, []);
-
-  // Load weather for user's geolocation on mount
   useEffect(() => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => loadWeather(pos.coords.latitude, pos.coords.longitude),
-        () => {
-          // Default to London if geolocation denied
-          loadWeather(51.5074, -0.1278, 'London');
-        },
-        { timeout: 10000 }
-      );
-    } else {
-      loadWeather(51.5074, -0.1278, 'London');
-    }
+    loadWeather(firstCity.current);
+    return () => {
+      request.current++;
+    };
   }, [loadWeather]);
-
-  return { weather, airQuality, location, loading, error, loadWeather };
+  return { ...overview, loading, error, loadWeather };
 }

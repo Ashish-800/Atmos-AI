@@ -18,7 +18,7 @@ export default defineConfig({
         manualChunks: {
           three: ['three'],
           mapbox: ['mapbox-gl'],
-          chart: ['chart.js', 'react-chartjs-2'],
+
         },
       },
     },

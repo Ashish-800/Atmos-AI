@@ -1,157 +1,391 @@
-import { useState, useCallback, lazy, Suspense } from 'react';
+import { useEffect, useRef, useState, lazy, Suspense } from 'react';
+import {
+  CalendarDays,
+  ChartNoAxesCombined,
+  LayoutGrid,
+  Map,
+  MapPin,
+  Search,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { useWeather } from './hooks/useWeather';
-import { useSearch } from './hooks/useSearch';
-import { getSettings, saveSettings } from './utils/storage';
-import { isDaytime } from './utils/weather';
-
-import Header from './components/Header';
-import SearchBar from './components/SearchBar';
-import FavoritesBar from './components/FavoritesBar';
+import {
+  addFavorite,
+  getFavorites,
+  getSettings,
+  removeFavorite,
+  saveSettings,
+} from './utils/storage';
+import { formatTime } from './utils/weather';
 import CurrentWeather from './components/CurrentWeather';
 import HourlyTimeline from './components/HourlyTimeline';
-import DailyForecast from './components/DailyForecast';
-import WeatherDetails from './components/WeatherDetails';
 import SmartInsights from './components/SmartInsights';
+import WeatherDetails from './components/WeatherDetails';
+import DailyForecast from './components/DailyForecast';
 import WeatherAlerts from './components/WeatherAlerts';
-import LoadingSkeleton from './components/LoadingSkeleton';
-import ErrorDisplay from './components/ErrorDisplay';
+import LocationPicker from './components/LocationPicker';
+import SettingsPanel from './components/SettingsPanel';
 
-// Lazy load heavy components
-const AnimatedSky = lazy(() => import('./components/AnimatedSky'));
+import './dashboard.css';
+
 const WeatherMap = lazy(() => import('./components/WeatherMap'));
 const AirQualityCard = lazy(() => import('./components/AirQualityCard'));
-const SettingsPanel = lazy(() => import('./components/SettingsPanel'));
+const tabs = [
+  ['Overview', LayoutGrid],
+  ['Forecast', ChartNoAxesCombined],
+  ['Weather map', Map],
+];
 
-// Mapbox token — injected via Vite env or fetched from backend
-const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN || '';
-
-export default function App() {
-  const { weather, airQuality, location, loading, error, loadWeather } = useWeather();
-  const { query, results, searching, search, clearSearch } = useSearch();
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settings, setSettings] = useState(getSettings());
-
-  const handleSelectCity = useCallback(
-    (city) => {
-      loadWeather(city.lat, city.lon, city.name);
-      clearSearch();
-    },
-    [loadWeather, clearSearch]
-  );
-
-  const handleLocate = useCallback(() => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => loadWeather(pos.coords.latitude, pos.coords.longitude),
-        () => {}
-      );
-    }
-  }, [loadWeather]);
-
-  const handleSettingsClose = useCallback(() => {
-    setSettingsOpen(false);
-    setSettings(getSettings());
-  }, []);
-
-  const weatherId = weather?.current?.weather?.[0]?.id || 800;
-  const isDay = weather?.current
-    ? isDaytime(weather.current.dt, weather.current.sunrise, weather.current.sunset)
-    : true;
-
+function Brand() {
   return (
-    <div className="relative min-h-screen">
-      {/* Animated sky background */}
-      <Suspense fallback={<div className="absolute inset-0 -z-10 bg-gradient-to-b from-gray-900 to-gray-950" />}>
-        <AnimatedSky
-          weatherId={weatherId}
-          isDay={isDay}
-          reducedEffects={settings.reducedEffects}
-        />
-      </Suspense>
+    <span className="brand">
+      <span className="brand-mark" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+        <i />
+        <i />
+      </span>
+      <span>Atmos</span>
+      <small>AI</small>
+    </span>
+  );
+}
 
-      {/* Main content */}
-      <div className="relative z-10 max-w-6xl mx-auto px-4 md:px-6 pb-12">
-        {/* Header */}
-        <Header
-          onOpenSettings={() => setSettingsOpen(true)}
-          onLocate={handleLocate}
-        />
-
-        {/* Search */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-6">
-          <SearchBar
-            query={query}
-            results={results}
-            searching={searching}
-            onSearch={search}
-            onSelect={handleSelectCity}
-          />
-          <FavoritesBar
-            currentLocation={location}
-            onSelect={handleSelectCity}
-          />
+function LocationMap({ location }) {
+  const { lat, lon } = location;
+  if (import.meta.env.VITE_MAPBOX_TOKEN)
+    return (
+      <WeatherMap
+        lat={lat}
+        lon={lon}
+        mapboxToken={import.meta.env.VITE_MAPBOX_TOKEN}
+      />
+    );
+  const params = new URLSearchParams({
+    bbox: [lon - 0.18, lat - 0.1, lon + 0.18, lat + 0.1].join(','),
+    layer: 'mapnik',
+    marker: lat + ',' + lon,
+  });
+  return (
+    <section className="panel map-panel">
+      <div className="panel-title">
+        <MapPin />
+        <h2>{location.name}</h2>
+      </div>
+      <iframe
+        title={'Map of ' + location.name}
+        loading="lazy"
+        src={'https://www.openstreetmap.org/export/embed.html?' + params}
+      />
+      <div className="map-footer">
+        <span>Location map · OpenStreetMap</span>
+        <a
+          href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=11/${lat}/${lon}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Open larger map
+        </a>
+      </div>
+    </section>
+  );
+}
+export default function App() {
+  const {
+    weather,
+    location,
+    intelligence,
+    airQuality,
+    error,
+    loading,
+    source,
+    loadWeather,
+  } = useWeather();
+  const [tab, setTab] = useState('Overview');
+  const [dialog, setDialog] = useState(null);
+  const [settings, setSettings] = useState(getSettings);
+  const [favorites, setFavorites] = useState(getFavorites);
+  const [systemReduced, setSystemReduced] = useState(
+    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+  const [toast, setToast] = useState('');
+  const pendingCity = useRef(location);
+  const unit = settings.units;
+  const paused = settings.reducedEffects || systemReduced;
+  const offset = weather.timezone.offsetSeconds || 0;
+  const day = new Date(
+    (weather.current.timestamp + offset) * 1000,
+  ).toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+  const saved = favorites.some(
+    (city) =>
+      Math.abs(city.lat - location.lat) < 0.01 &&
+      Math.abs(city.lon - location.lon) < 0.01,
+  );
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const change = () => setSystemReduced(media.matches);
+    media.addEventListener('change', change);
+    return () => media.removeEventListener('change', change);
+  }, []);
+  useEffect(() => {
+    const key = (e) => {
+      if (
+        !dialog &&
+        (e.key === '/' || ((e.metaKey || e.ctrlKey) && e.key === 'k')) &&
+        !['INPUT', 'TEXTAREA'].includes(e.target.tagName)
+      ) {
+        e.preventDefault();
+        setDialog('search');
+      }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [dialog]);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(''), 4000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  function updateSettings(change) {
+    const updated = { ...settings, ...change };
+    saveSettings(updated);
+    setSettings(updated);
+  }
+  function selectCity(city) {
+    pendingCity.current = city;
+    setDialog(null);
+    loadWeather(city);
+    setToast('Loading weather for ' + (city.name || 'your location') + '…');
+  }
+  function toggleSaved() {
+    setFavorites(
+      saved
+        ? removeFavorite(location.lat, location.lon)
+        : addFavorite(location),
+    );
+    setToast(
+      saved ? 'Location removed from saved places.' : location.name + ' saved.',
+    );
+  }
+  const provider = weather.metadata?.provider;
+  const hourCard = (
+    <HourlyTimeline
+      key={location.lat + ':' + weather.current.timestamp}
+      hourly={weather.hourly}
+      timezoneOffset={offset}
+      unit={unit}
+      currentTime={weather.current.timestamp}
+    />
+  );
+  return (
+    <div className={'app-shell' + (paused ? ' motion-off' : '')}>
+      <header className="top-bar">
+        <div className="header-inner">
+          <button
+            className="brand-button"
+            onClick={() => setTab('Overview')}
+            aria-label="Atmos AI overview"
+          >
+            <Brand />
+          </button>
+          <nav aria-label="Main navigation">
+            {tabs.map(([label, Icon]) => (
+              <button
+                key={label}
+                className={tab === label ? 'active' : ''}
+                aria-current={tab === label ? 'page' : undefined}
+                onClick={() => setTab(label)}
+              >
+                <Icon size={15} />
+                {label}
+              </button>
+            ))}
+          </nav>
+          <div className="header-actions">
+            <button
+              className="search-launch"
+              onClick={() => setDialog('search')}
+              aria-label="Search locations"
+            >
+              <Search size={16} />
+              <span>Search locations</span>
+              <kbd>/</kbd>
+            </button>
+            <button
+              className="icon-button settings-button"
+              onClick={() => setDialog('settings')}
+              aria-label="Preferences"
+            >
+              <SlidersHorizontal size={17} />
+            </button>
+          </div>
         </div>
-
-        {/* Error state */}
-        {error && <ErrorDisplay message={error} onRetry={handleLocate} />}
-
-        {/* Loading state */}
-        {loading && !error && <LoadingSkeleton />}
-
-        {/* Weather data */}
-        {!loading && !error && weather && (
-          <div className="space-y-6">
-            {/* Alerts */}
-            <WeatherAlerts alerts={weather.alerts} />
-
-            {/* Main layout: 2 columns on desktop */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Left column — wide */}
-              <div className="lg:col-span-2 space-y-6">
-                <CurrentWeather weather={weather} location={location} />
-                <HourlyTimeline
-                  hourly={weather.hourly}
-                  timezoneOffset={weather.timezone_offset || 0}
-                />
-                <Suspense fallback={<div className="skeleton h-96 rounded-xl" />}>
-                  <WeatherMap
-                    lat={location?.lat || 0}
-                    lon={location?.lon || 0}
-                    mapboxToken={MAPBOX_TOKEN}
-                  />
-                </Suspense>
-              </div>
-
-              {/* Right column — sidebar */}
-              <div className="space-y-6">
-                <SmartInsights weather={weather} />
-                <DailyForecast daily={weather.daily} />
-                <WeatherDetails weather={weather} />
-                <Suspense fallback={<div className="skeleton h-40 rounded-xl" />}>
-                  <AirQualityCard airQuality={airQuality} />
-                </Suspense>
-              </div>
+      </header>
+      <main className="dashboard">
+        <div className="page-heading">
+          <div>
+            <h1>
+              {tab === 'Overview'
+                ? 'Weather overview'
+                : tab === 'Forecast'
+                  ? 'Forecast outlook'
+                  : 'Weather map'}
+            </h1>
+          </div>
+          <div className="heading-tools">
+            <span className="date">
+              <CalendarDays size={15} />
+              {day}
+            </span>
+            <div className="unit-switch" aria-label="Measurement units">
+              {['metric', 'imperial'].map((value) => (
+                <button
+                  key={value}
+                  aria-pressed={value === unit}
+                  onClick={() => updateSettings({ units: value })}
+                >
+                  {value === 'metric' ? '°C' : '°F'}
+                </button>
+              ))}
             </div>
-
-            {/* Footer */}
-            <footer className="text-center text-white/20 text-xs py-6">
-              <p className="font-display">
-                Atmos AI — Cinematic Weather Intelligence
-              </p>
-              <p className="mt-1">
-                Powered by OpenWeatherMap &bull; Mapbox &bull; Three.js
-              </p>
-            </footer>
+          </div>
+        </div>
+        <WeatherAlerts alerts={weather.alerts} />
+        {tab === 'Overview' && (
+          <>
+            <CurrentWeather
+              weather={weather}
+              location={location}
+              source={source}
+              unit={unit}
+              saved={saved}
+              onSave={toggleSaved}
+              paused={paused}
+              onPause={() =>
+                systemReduced
+                  ? setToast(
+                      'Scene motion is disabled by your system preferences.',
+                    )
+                  : updateSettings({ reducedEffects: !settings.reducedEffects })
+              }
+            />
+            <div className="main-grid">
+              {hourCard}
+              <SmartInsights
+                paused={paused}
+                intelligence={intelligence}
+                weather={weather}
+                unit={unit}
+                reminders={settings.alerts}
+              />
+            </div>
+            <WeatherDetails weather={weather} unit={unit} />
+            {airQuality && (
+              <Suspense fallback={null}>
+                <AirQualityCard airQuality={airQuality} />
+              </Suspense>
+            )}
+          </>
+        )}
+        {tab === 'Forecast' && (
+          <div className="forecast-view">
+            <div className="view-location">
+              <MapPin size={15} />
+              {location.name}
+              <span>
+                {source === 'live'
+                  ? 'Latest forecast'
+                  : source === 'sample'
+                    ? 'Sample forecast'
+                    : 'Saved forecast'}
+              </span>
+            </div>
+            {hourCard}
+            <DailyForecast
+              daily={weather.daily}
+              timezoneOffset={offset}
+              unit={unit}
+            />
           </div>
         )}
-      </div>
-
-      {/* Settings modal */}
-      {settingsOpen && (
-        <Suspense fallback={null}>
-          <SettingsPanel onClose={handleSettingsClose} />
-        </Suspense>
+        {tab === 'Weather map' && (
+          <Suspense fallback={<p>Loading map…</p>}>
+            <LocationMap location={location} />
+          </Suspense>
+        )}
+        <footer>
+          <span>
+            <i className="footer-dot" />
+            {source === 'sample'
+              ? 'Sample forecast'
+              : source === 'saved'
+                ? 'Saved forecast'
+                : 'Weather observation'}{' '}
+            · {formatTime(weather.current.timestamp, offset)} local
+          </span>
+          {error ? (
+            <button
+              onClick={() => loadWeather(pendingCity.current)}
+              disabled={loading}
+            >
+              {loading ? 'Refreshing…' : 'Refresh live weather'}
+            </button>
+          ) : (
+            <span>
+              {loading ? (
+                'Updating weather…'
+              ) : provider === 'open-meteo' || provider === 'openmeteo' ? (
+                <a href="https://open-meteo.com/">Weather data by Open-Meteo</a>
+              ) : provider !== 'sample' ? (
+                'Data from ' + provider
+              ) : (
+                'Atmos AI'
+              )}
+            </span>
+          )}
+        </footer>
+      </main>
+      {dialog === 'search' && (
+        <LocationPicker
+          favorites={favorites}
+          onSelect={selectCity}
+          onClose={() => setDialog(null)}
+        />
       )}
+      {dialog === 'settings' && (
+        <SettingsPanel
+          settings={settings}
+          update={updateSettings}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {toast && !error && (
+        <div role="status" className="toast">
+          {toast}
+        </div>
+      )}
+      {error &&
+        (pendingCity.current.lat !== location.lat ||
+          pendingCity.current.lon !== location.lon) && (
+          <div className="toast" role="status">
+            {error} Showing {location.name}.{' '}
+            <button
+              onClick={() => {
+                pendingCity.current = location;
+                setToast('');
+                loadWeather(location);
+              }}
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
     </div>
   );
 }

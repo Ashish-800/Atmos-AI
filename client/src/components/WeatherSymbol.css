@@ -1,0 +1,169 @@
+.wx-symbol {
+  display: inline-block;
+  position: relative;
+  flex: none;
+  vertical-align: middle;
+  isolation: isolate;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px rgb(10 5 27 / 32%));
+}
+
+.wx-symbol span,
+.wx-symbol i,
+.wx-symbol b {
+  position: absolute;
+  display: block;
+}
+
+.wx-symbol__sun {
+  width: 94%;
+  height: 94%;
+  left: 3%;
+  top: 3%;
+}
+
+.wx-symbol__sun b {
+  inset: 21%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 32% 22%, #fff2ab 0%, #ffd36b 29%, #ffb543 57%, #ec8526 85%, #bf631e 100%);
+  box-shadow: inset 0 1px 1px #fff0a4a6;
+}
+
+.wx-symbol__sun i {
+  left: 46.5%;
+  top: 1%;
+  height: 15%;
+  width: 7%;
+  border-radius: 60%;
+  transform-origin: 50% 325%;
+  transform: rotate(var(--ray-angle));
+  background: linear-gradient(90deg, #ffea94, #f4ad44);
+}
+
+.wx-symbol__moon {
+  width: 81%;
+  height: 81%;
+  top: 8%;
+  left: 8%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 28% 30%, #fff7d2, #f2e4b1 36%, #d2c39e 66%, #9a90ac 91%);
+  mask-image: radial-gradient(circle at 77% 27%, transparent 0 40%, #000 42%);
+  transform: rotate(-12deg);
+}
+
+.wx-symbol__cloud,
+.wx-symbol__back-cloud {
+  --cloud-mask:
+    radial-gradient(ellipse 25% 31% at 26% 62%, #000 94%, transparent 100%),
+    radial-gradient(ellipse 30% 50% at 49% 53%, #000 95%, transparent 100%),
+    radial-gradient(ellipse 23% 33% at 75% 63%, #000 93%, transparent 100%),
+    radial-gradient(ellipse 42% 30% at 50% 72%, #000 94%, transparent 100%);
+  width: 96%;
+  height: 66%;
+  top: 15%;
+  left: 2%;
+  mask-image: var(--cloud-mask);
+  background:
+    radial-gradient(ellipse 22% 34% at 35% 22%, #fff8ffb8, transparent 96%),
+    radial-gradient(ellipse 34% 54% at 49% 28%, #f1eafa 5%, #d8d2efaa 52%, transparent 91%),
+    radial-gradient(ellipse 24% 32% at 20% 46%, #eee8f8 2%, #d4d0ec8c 64%, transparent 98%),
+    radial-gradient(ellipse 26% 38% at 72% 48%, #c8c5e3 0%, transparent 95%),
+    linear-gradient(164deg, #e7dff5 24%, #bcb8da 52%, #9d98c1 75%, #756f9a 99%);
+}
+
+.wx-symbol--partly .wx-symbol__sun,
+.wx-symbol--partly .wx-symbol__moon {
+  width: 67%;
+  height: 67%;
+  left: 32%;
+  top: 1%;
+}
+
+.wx-symbol--partly .wx-symbol__cloud {
+  width: 83%;
+  height: 57%;
+  top: 35%;
+  left: 0;
+}
+
+.wx-symbol__back-cloud {
+  left: 23%;
+  top: 8%;
+  width: 73%;
+  height: 57%;
+  filter: brightness(.7);
+}
+
+.wx-symbol--overcast .wx-symbol__cloud {
+  width: 85%;
+  left: 0;
+  top: 26%;
+}
+
+.wx-symbol--rain .wx-symbol__cloud,
+.wx-symbol--showers .wx-symbol__cloud,
+.wx-symbol--snow .wx-symbol__cloud,
+.wx-symbol--storm .wx-symbol__cloud,
+.wx-symbol--mist .wx-symbol__cloud {
+  top: 3%;
+  height: 61%;
+}
+
+.wx-symbol--storm .wx-symbol__cloud,
+.wx-symbol--showers .wx-symbol__cloud {
+  filter: brightness(.76) saturate(1.2);
+}
+
+.wx-symbol__rain,
+.wx-symbol__snow {
+  inset: 66% 21% 6% 18%;
+}
+
+.wx-symbol__rain i {
+  height: 74%;
+  width: 13%;
+  border-radius: 100% 15% 65% 55%;
+  transform: rotate(20deg);
+  background: linear-gradient(155deg, #a4ebff, #6e9fdf 76%, #5662a1);
+}
+
+.wx-symbol__rain i:nth-child(2),
+.wx-symbol__snow i:nth-child(2) { left: 45%; top: 18%; }
+.wx-symbol__rain i:nth-child(3),
+.wx-symbol__snow i:nth-child(3) { left: 87%; top: 0; }
+
+.wx-symbol__snow i {
+  width: 24%;
+  aspect-ratio: 1;
+  background: #d7ebff;
+  clip-path: polygon(45% 0, 56% 0, 58% 36%, 89% 17%, 98% 29%, 66% 50%, 98% 71%, 89% 83%, 58% 64%, 56% 100%, 44% 100%, 42% 64%, 11% 83%, 2% 71%, 34% 50%, 2% 29%, 11% 17%, 42% 36%);
+}
+
+.wx-symbol__bolt {
+  left: 39%;
+  top: 50%;
+  width: 33%;
+  height: 46%;
+  background: linear-gradient(140deg, #fffbd3 0%, #ffd36b 48%, #f7a343 75%);
+  clip-path: polygon(45% 0, 97% 0, 63% 38%, 92% 38%, 3% 100%, 33% 54%, 7% 54%);
+}
+
+.wx-symbol__mist {
+  inset: 66% 12% 9%;
+}
+
+.wx-symbol__mist i {
+  top: 5%;
+  left: 0;
+  height: 24%;
+  width: 92%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #9f9bb7, #dfdeec, #9b97b2);
+}
+
+.wx-symbol__mist i + i {
+  top: 57%;
+  left: 17%;
+  width: 83%;
+  opacity: .76;
+}

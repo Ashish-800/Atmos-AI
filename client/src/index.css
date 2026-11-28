@@ -123,11 +123,6 @@ body {
   100% { background-position: -200% 0; }
 }
 
-/* ── Map styles ── */
-.mapboxgl-ctrl-attrib {
-  display: none !important;
-}
-
 /* ── Horizontal scroll ── */
 .horizontal-scroll {
   @apply flex gap-3 overflow-x-auto pb-2;
@@ -142,4 +137,13 @@ body {
 .horizontal-scroll > * {
   scroll-snap-align: start;
   flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }

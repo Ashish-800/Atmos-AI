@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, memo } from 'react';
+import 'mapbox-gl/dist/mapbox-gl.css';
 
 const MAPBOX_STYLE = 'mapbox://styles/mapbox/dark-v11';
-const OWM_KEY = import.meta.env.VITE_OWM_KEY || '';
 
 function WeatherMap({ lat, lon, mapboxToken }) {
   const mapContainerRef = useRef(null);
@@ -9,6 +9,8 @@ function WeatherMap({ lat, lon, mapboxToken }) {
   const [mapLoaded, setMapLoaded] = useState(false);
   const [radarVisible, setRadarVisible] = useState(false);
   const [windVisible, setWindVisible] = useState(false);
+  const [mapError, setMapError] = useState('');
+  const markerRef = useRef(null);
 
   useEffect(() => {
     if (!mapboxToken || mapRef.current) return;
@@ -39,8 +41,9 @@ function WeatherMap({ lat, lon, mapboxToken }) {
         // Add precipitation radar layer (OpenWeatherMap tile layer)
         map.addSource('owm-precipitation', {
           type: 'raster',
+          attribution: '<a href="https://openweathermap.org/" target="_blank">© OpenWeather</a>',
           tiles: [
-            `https://tile.openweathermap.org/map/precipitation_new/{z}/{x}/{y}.png?appid=${OWM_KEY}`,
+            '/api/map/tiles/precipitation_new/{z}/{x}/{y}.png',
           ],
           tileSize: 256,
         });
@@ -56,8 +59,9 @@ function WeatherMap({ lat, lon, mapboxToken }) {
         // Add wind layer
         map.addSource('owm-wind', {
           type: 'raster',
+          attribution: '<a href="https://openweathermap.org/" target="_blank">© OpenWeather</a>',
           tiles: [
-            `https://tile.openweathermap.org/map/wind_new/{z}/{x}/{y}.png?appid=${OWM_KEY}`,
+            '/api/map/tiles/wind_new/{z}/{x}/{y}.png',
           ],
           tileSize: 256,
         });
@@ -71,15 +75,19 @@ function WeatherMap({ lat, lon, mapboxToken }) {
         });
 
         // Marker
-        new mapboxgl.default.Marker({
+        markerRef.current = new mapboxgl.default.Marker({
           color: '#3391ff',
         })
           .setLngLat([lon, lat])
           .addTo(map);
       });
 
+      map.on('error', (event) => {
+        if (event.error) setMapError('The map could not load. Please check your connection and Mapbox token.');
+      });
+
       mapRef.current = map;
-    });
+    }).catch(() => setMapError('The map module could not load. Please try again.'));
 
     return () => {
       cancelled = true;
@@ -88,12 +96,13 @@ function WeatherMap({ lat, lon, mapboxToken }) {
         mapRef.current = null;
       }
     };
-  }, [mapboxToken]); // eslint-disable-line
+  }, [mapboxToken]);
 
   // Update center when coords change
   useEffect(() => {
     if (mapRef.current && mapLoaded) {
       mapRef.current.flyTo({ center: [lon, lat], zoom: 7, duration: 1500 });
+      markerRef.current?.setLngLat([lon, lat]);
     }
   }, [lat, lon, mapLoaded]);
 
@@ -126,7 +135,7 @@ function WeatherMap({ lat, lon, mapboxToken }) {
           Interactive Map
         </h3>
         <div className="h-64 flex items-center justify-center text-white/30 text-sm">
-          Add MAPBOX_TOKEN to .env to enable the interactive map
+          Add VITE_MAPBOX_TOKEN to client/.env to enable the interactive map
         </div>
       </div>
     );
@@ -151,7 +160,11 @@ function WeatherMap({ lat, lon, mapboxToken }) {
           />
         </div>
       </div>
-      <div ref={mapContainerRef} className="h-72 md:h-96 w-full" />
+      <div className="relative">
+        <div ref={mapContainerRef} className="h-72 md:h-96 w-full" />
+        {!mapLoaded && !mapError && <div className="absolute inset-0 grid place-items-center bg-slate-950/60 text-sm text-white/50">Loading map…</div>}
+        {mapError && <div className="absolute inset-0 grid place-items-center bg-slate-950/80 px-6 text-center text-sm text-red-200">{mapError}</div>}
+      </div>
     </div>
   );
 }
